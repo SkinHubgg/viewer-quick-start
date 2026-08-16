@@ -19,43 +19,22 @@ Everything in this repository is MIT and meant to be copied. Take the whole thin
 ## Run it
 
 ```bash
+git clone https://github.com/SkinHubgg/viewer-quick-start
+cd viewer-quick-start
 bun install
 bun dev            # http://localhost:3100
 ```
 
-You also need somewhere serving the viewer's `/frame` page, because the 3D is not in the npm package —
-it is an embed this component drives over `postMessage`. Set it in `.env.local`:
+That is the whole setup. **No configuration, no `.env`, no key, no account, no signup** — for the
+catalogue or for the viewer. The 3D itself is not in the npm package: it is an embed on
+`https://skinhub.gg` that the component drives over `postMessage`, and the package points there
+already, so a production integration passes no `origin` at all.
 
-```bash
-NEXT_PUBLIC_SKINHUB_ORIGIN=http://localhost:3000   # the default
-```
+`.env.example` holds two optional overrides — point the viewer at another origin while developing,
+point the catalogue at another CDN. Both have working defaults and the app runs with no `.env.local`.
 
-> **`https://skinhub.gg/frame` is not live yet — it answers 404 today.** Until it is, point that
-> variable at a SkinHub dev server. This is why the origin is a variable in `.env.example` and a prop
-> on the component rather than a constant buried in a file.
-
-The catalogue needs no key, no account and no signup. Neither does the viewer.
-
-<details>
-<summary><b>One temporary wrinkle: <code>vendor/skinhub-viewer</code></b></summary>
-
-`@skinhub/cdn` installs from npm normally. `@skinhub/viewer` is **not published yet**, so a build of
-it is vendored into `vendor/` and `package.json` points at that path — which keeps this repository
-installable from a clean clone with nothing else checked out beside it.
-
-The alternatives were each tried and each failed:
-
-| | |
-|---|---|
-| `"@skinhub/viewer": "^0.1.0"` | `bun install` dies — `GET .../@skinhub%2fviewer - 404` |
-| `"file:../viewer-package"` | only works on a machine that happens to have the sibling checkout |
-| `"github:SkinHubgg/skinhub-viewer"` | the viewer repo gitignores `dist/` and has no `prepare` script, so a git install arrives with no build in it |
-
-**When it is published this is a three-line change:** delete `vendor/`, delete
-`scripts/vendor-viewer.mjs` and its `vendor:viewer` script entry, and set
-`"@skinhub/viewer": "^0.1.0"`. Nothing else in the repository refers to any of it.
-
-</details>
+Both packages come straight from npm — `@skinhub/cdn@^0.1.3` and `@skinhub/viewer@^0.1.1`. Nothing is
+vendored, linked or pinned to a path, so what you install is exactly what any other customer installs.
 
 ---
 
@@ -68,12 +47,15 @@ One piece of state, `EditorItem`. Everything on screen derives from it.
         │  EditorItem      lib/types.ts                │
         │  skin · float · seed · statTrak · nameTag    │
         │  stickers[5] · charm                         │
-        └───────┬───────────────────────┬──────────────┘
-      lib/item.ts                    lib/item.ts
-    toViewerItem()                 toPlacement()
+        └───────┬──────────────────────────────────────┘
+      lib/item.ts
+    toViewerItem()   ← the ONE function you write
+                │
+                ▼
+        SkinViewerItem
                 │                       │
                 ▼                       ▼
-        <SkinViewer item={…}/>    buildInspectUrl()
+        <SkinViewer item={…}/>    toInspectLink()      ← the package's
         the 3D, live               steam://…preview 0018…
                                         │
                                    POST /api/resolve
@@ -82,9 +64,21 @@ One piece of state, `EditorItem`. Everything on screen derives from it.
                                     EditorItem   ← the loop closes
 ```
 
+**You write one function.** `toViewerItem` maps *your* row shape onto the component's props — nobody
+can write that for you. Everything downstream of it is the packages':
+
+| | |
+|---|---|
+| `toInspectLink(item)` | a viewer item → the masked `steam://…` string a user pastes into CS2 |
+| `toPlacement(item)` | a viewer item → `@skinhub/cdn`'s `SkinPlacement`, when you want the **row** rather than the string — WeaponPaints columns, a diff against a link you hold |
+| `fromInspectLink(link)` | a masked link → a viewer item, or `null` if it does not decode |
+
+`lib/item.ts` used to carry ~40 lines reimplementing `toPlacement` against the placement API. It
+does not any more — that is the difference between an SDK and a docs snippet.
+
 | file | what it teaches |
 |---|---|
-| **`lib/item.ts`** | **the bridge.** Editor state → viewer props, and editor state → inspect link. If you read one file, read this one |
+| **`lib/item.ts`** | **the bridge** — and how short it is now. If you read one file, read this one |
 | `components/SkinPickerDialog.tsx` | the modal picker over the real catalogue — category → weapon → finish, plus search |
 | `components/StickerPanel.tsx` | five slots, each with position, rotation and wear |
 | `components/CharmPanel.tsx` | the charm, its seed, and its three-axis placement |

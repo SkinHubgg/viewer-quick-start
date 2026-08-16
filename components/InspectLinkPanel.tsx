@@ -17,18 +17,20 @@ import type { EditorItem, ResolveResponse } from '@/lib/types'
  * industry already speaks: a trade offer, a Steam listing, a bot inventory, a CS2 console command.
  *
  * ═════════════════════════════════════════════════════════════════════════════════════════════
- * *** THE LINK IS REBUILT ON EVERY RENDER AND THAT IS FINE. *** `@skinhub/cdn/inspect` is ~16 KB of
- * pure maths with no imports - no network, no Steam, no Node built-ins. It used to wrap
- * `cs2-inspect-lib`, which did the same maths but arrived attached to `steam-user` + `node-cs2` for a
- * Game Coordinator round trip it never made: 89 MB and 60 packages in a consumer's install, and no
- * browser build at all.
+ * *** THE ENCODER IS THE PACKAGE'S, NOT THIS APP'S. *** `toInspectLink` is exported from
+ * `@skinhub/viewer`; the whole of this panel's contribution is `inspectLinkFor(item)`, which is one
+ * call plus a `try`. See `lib/item.ts` for the forty lines that used to be here.
+ *
+ * *** AND IT IS REBUILT ON EVERY RENDER, WHICH IS FINE. *** The codec underneath is ~16 KB of pure
+ * maths with no imports - no network, no Steam, no Node built-ins. It used to wrap `cs2-inspect-lib`,
+ * which did the same maths but arrived attached to `steam-user` + `node-cs2` for a Game Coordinator
+ * round trip it never made: 89 MB and 60 packages in a consumer's install, and no browser build at all.
  *
  * ═════════════════════════════════════════════════════════════════════════════════════════════
  * *** THE ROUND TRIP IS EXACT, BUT ONLY BECAUSE OF THE QUANTISATION. *** `paintwear` is a protobuf
- * `float`; hand the encoder the double `0.154` and a decode returns `0.15399999916553497`.
- * `makeSkinPlacement` (which `buildInspectUrl` runs internally, and which `lib/item.ts` also calls
- * explicitly) rounds every field to the precision the wire actually holds, so what you build and what
- * you decode compare equal. Paste the link below back into the box and you get the same item.
+ * `float`; hand the encoder the double `0.154` and a decode returns `0.15399999916553497`. The
+ * placement is normalised to the precision the wire actually holds on the way in, so what you build
+ * and what you decode compare equal. Paste the link below back into the box and you get the same item.
  *
  * *** WHAT DOES NOT SURVIVE, said plainly: *** nothing here. Quality (Souvenir) is not in the
  * encoding at all, so it cannot be asserted from a link - see `app/api/resolve/route.ts`.
@@ -45,8 +47,14 @@ export const InspectLinkPanel = ({
 	const [busy, setBusy] = useState(false)
 	const [copied, setCopied] = useState<'link' | 'command' | null>(null)
 
-	const link = inspectLinkFor(item)
+	/*
+	 * `string | Error`, not a throw: the catalogue can name a weapon shipped after the installed
+	 * package was built, and the item still RENDERS in that case - only the link cannot be built. See
+	 * `inspectLinkFor` in `lib/item.ts`.
+	 */
+	const built = inspectLinkFor(item)
 	const command = gameCommandFor(item)
+	const link = built instanceof Error ? '' : built
 
 	const copy = async (value: string, which: 'link' | 'command') => {
 		await navigator.clipboard.writeText(value)
@@ -84,31 +92,45 @@ export const InspectLinkPanel = ({
 			<div className="space-y-1.5">
 				<div className="flex items-center justify-between gap-2">
 					<Label className="text-xs">
-						Produced<span className="text-muted-foreground font-normal">· buildInspectUrl(placement)</span>
+						Produced<span className="text-muted-foreground font-normal">· toInspectLink(item)</span>
 					</Label>
-					<Button size="xs" variant="ghost" onClick={() => copy(link, 'link')} data-testid="copy-link">
+					<Button
+						size="xs"
+						variant="ghost"
+						disabled={built instanceof Error}
+						onClick={() => copy(link, 'link')}
+						data-testid="copy-link"
+					>
 						{copied === 'link' ? <CheckIcon /> : <CopyIcon />}
 					</Button>
 				</div>
-				<textarea
-					readOnly
-					value={link}
-					data-testid="inspect-link"
-					className="border-input h-24 w-full resize-none rounded-md border bg-transparent p-2 font-mono text-[11px] break-all"
-				/>
+				{built instanceof Error ? (
+					<p className="text-destructive text-xs" data-testid="encode-error">
+						{built.message}
+					</p>
+				) : (
+					<textarea
+						readOnly
+						value={link}
+						data-testid="inspect-link"
+						className="border-input h-24 w-full resize-none rounded-md border bg-transparent p-2 font-mono text-[11px] break-all"
+					/>
+				)}
 			</div>
 
-			<div className="space-y-1.5">
-				<div className="flex items-center justify-between gap-2">
-					<Label className="text-xs">
-						As a console command<span className="text-muted-foreground font-normal">· toGameCommand()</span>
-					</Label>
-					<Button size="xs" variant="ghost" onClick={() => copy(command, 'command')}>
-						{copied === 'command' ? <CheckIcon /> : <CopyIcon />}
-					</Button>
+			{command instanceof Error ? null : (
+				<div className="space-y-1.5">
+					<div className="flex items-center justify-between gap-2">
+						<Label className="text-xs">
+							As a console command<span className="text-muted-foreground font-normal">· toGameCommand()</span>
+						</Label>
+						<Button size="xs" variant="ghost" onClick={() => copy(command, 'command')}>
+							{copied === 'command' ? <CheckIcon /> : <CopyIcon />}
+						</Button>
+					</div>
+					<p className="text-muted-foreground truncate font-mono text-[11px]">{command}</p>
 				</div>
-				<p className="text-muted-foreground truncate font-mono text-[11px]">{command}</p>
-			</div>
+			)}
 
 			<div className="space-y-1.5 border-t pt-3">
 				<Label htmlFor="paste" className="text-xs">

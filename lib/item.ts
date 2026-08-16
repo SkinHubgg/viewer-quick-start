@@ -1,63 +1,55 @@
-import { buildInspectUrl, toGameCommand } from '@skinhub/cdn/inspect'
-import {
-	type SkinPlacement,
-	type StickerPlacement,
-	emptyKeychain,
-	emptySticker,
-	makeKeychainPlacement,
-	makeSkinPlacement,
-	makeStickerPlacement,
-} from '@skinhub/cdn/placement'
+import { toGameCommand } from '@skinhub/cdn/inspect'
 import { wearTierForFloat } from '@skinhub/cdn/query'
-import type { SkinViewerItem } from '@skinhub/viewer'
+import { type SkinViewerItem, toInspectLink } from '@skinhub/viewer'
 
-import type { EditorItem, SkinOption, StickerSlotState } from './types'
+import type { EditorItem, SkinOption } from './types'
 
 /**
- * *** THE BRIDGE. ONE FILE THAT KNOWS BOTH VOCABULARIES, AND NOTHING ELSE DOES. ***
+ * *** THE BRIDGE - and it is one function long, because the package does the rest. ***
  *
  * ═════════════════════════════════════════════════════════════════════════════════════════════
- * THREE NAMES FOR THE SAME SIX SLOTS, AND WHY THAT IS RIGHT RATHER THAN SLOPPY.
+ * WHAT YOU HAVE TO WRITE, AND WHAT YOU DO NOT.
  *
- *   THE GAME / THE WIRE   `sticker_id`, `offset_x`, `paintwear`, `pattern`   ← `@skinhub/cdn`
- *   THE COMPONENT'S PROPS `id`, `offsetX`, `float`, `seed`                   ← `@skinhub/viewer`
- *   YOUR APP              whatever your database already calls them          ← `EditorItem`
+ * You write {@link toViewerItem}: YOUR row shape → the component's props. Nobody can write that for
+ * you, because only you know what your database calls things.
  *
- * `@skinhub/cdn` keeps the game's names because they are what the inspect protobuf, the WeaponPaints
- * plugin columns and the CS2 attributes all call the same fields - renaming them would make an
- * encode → decode → deep-equal test a test of a translation layer. `@skinhub/viewer` uses prop names
- * because `offset_x` in a React tree is protobuf leaking into a view layer.
+ * You do NOT write the encoder. `@skinhub/viewer` exports the return journey:
  *
- * *** SO SOMETHING HAS TO TRANSLATE, AND YOU HAVE TO WRITE IT. *** `@skinhub/viewer` has this exact
- * file internally (`src/item.ts`) and does NOT export it - `toSlots`, `fromSlots` and `toPlacement`
- * are private. That is a real gap: every integrator who wants "my editor state → an inspect link"
- * writes these ~40 lines again. This is what they look like.
+ *   `toInspectLink(item)`   a viewer item → the masked `steam://…` string a user pastes into CS2.
+ *   `toPlacement(item)`     a viewer item → `@skinhub/cdn`'s `SkinPlacement`. Reach for this one when
+ *                           you want the ROW rather than the string - WeaponPaints columns, a diff
+ *                           against a link you already hold, another `@skinhub/cdn` helper.
+ *   `fromInspectLink(link)` a masked link → a viewer item, or `null` if it does not decode.
  *
- * ═════════════════════════════════════════════════════════════════════════════════════════════
- * *** EVERYTHING HERE IS PURE, SYNCHRONOUS, AND BROWSER-SAFE. ***
+ * *** THIS FILE USED TO CONTAIN ~40 LINES REIMPLEMENTING `toPlacement` AGAINST `@skinhub/cdn`'s
+ * PLACEMENT API, AND EVERY INTEGRATOR WAS GOING TO WRITE THE SAME ONES *** - from the same three
+ * facts that are easy to get wrong and silent when you do:
  *
- * `@skinhub/cdn/inspect` used to wrap `cs2-inspect-lib`, which dragged `steam-user` + `node-cs2`
- * along for a Game Coordinator round trip it never made. It is now ~16 KB of maths with no imports,
- * so the link is built in the browser on every keystroke of the float slider, at no cost.
+ *   - `statTrak: 0` is a REAL, freshly-minted counter; `false` is no module. Not one nullable number.
+ *   - an unset sticker `scale` is `1`, not `0` - an encoder rejects `scale <= 0`, so passing the
+ *     WeaponPaints row default of `0` straight through produces a link that will not build.
+ *   - a charm's seed rides in `pattern`, because the keychain message is the sticker message reused.
+ *
+ * They are the package's problem now. That is the difference between an SDK and a docs snippet.
  */
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════
- * EDITOR → THE VIEWER'S PROPS
+ * EDITOR → THE VIEWER'S PROPS  (the one direction that is genuinely yours)
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
 /**
  * What `<SkinViewer item={…} />` takes.
  *
  * *** `weapon` AND NOT `defindex`, WHENEVER YOU HAVE IT. *** They are the same union arm's two
- * spellings and the type makes passing both a compile error, but `weapon` needs no lookup and
- * therefore cannot go stale, while `defindex` is resolved against a 63-row table checked into the
- * package and a number that table has never heard of reports `unknown-weapon`.
+ * spellings and the type makes passing both a compile error. `weapon` needs no lookup and therefore
+ * cannot go stale; `defindex` is resolved against a 63-row table checked into the package, and a
+ * number that table has never heard of reports `unknown-weapon`.
  *
  * *** `legacyModel` IS IDENTITY, NOT A DETAIL. *** It selects the mesh variant, and both the
  * weapon-space textures and the composite scale constants are authored per variant - so the wrong
  * value is the wrong picture rather than a slightly different one. 1,182 of 2,161 rows are legacy,
- * and the value lives on the catalogue row (`skin.legacy_model`), which is why it is carried through
- * `SkinOption` rather than guessed at.
+ * and the value lives on the catalogue row (`skin.legacy_model`), which is why `SkinOption` carries
+ * it rather than guessing.
  */
 export const toViewerItem = (item: EditorItem): SkinViewerItem => ({
 	weapon: item.skin.weaponId,
@@ -87,71 +79,35 @@ export const toViewerItem = (item: EditorItem): SkinViewerItem => ({
 })
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════
- * EDITOR → THE WIRE → AN INSPECT LINK
+ * EDITOR → AN INSPECT LINK  (the package's job)
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
-const toStickerPlacement = (sticker: StickerSlotState | null, slot: number): StickerPlacement =>
-	sticker
-		? makeStickerPlacement({
-				slot,
-				sticker_id: sticker.id,
-				wear: sticker.wear,
-				// The game treats an unset scale as 1 (identity) and an encoder rejects `scale <= 0`, so
-				// the WeaponPaints row default of `0` means "default", not "zero-sized".
-				scale: 1,
-				rotation: sticker.rotation,
-				offset_x: sticker.offsetX,
-				offset_y: sticker.offsetY,
-			})
-		: emptySticker(slot)
-
 /**
- * The editor's item as `CEconItemPreviewDataBlock` sees it.
+ * The item on screen, as the string a user pastes into CS2.
  *
- * *** `makeSkinPlacement` IS NOT TIDINESS - IT IS THE BOUNDARY THAT KEEPS THE GAME FROM SILENTLY
- * DROPPING YOUR DATA. *** Two independent reasons, both measured:
+ * *** `toInspectLink` THROWS FOR A WEAPON THE PACKAGE HAS NO DEFINDEX FOR, AND THAT IS THE HONEST
+ * ANSWER. *** An inspect link identifies its item by number; a link carrying `defindex: 0` would look
+ * like a link, copy like a link, and open an empty CS2 inspect screen. So the failure is surfaced
+ * rather than encoded.
  *
- *   The CS2 WeaponPaints plugin reads every id/seed with `uint.TryParse`, which has no sign and no
- *   exponent form. A negative, fractional or exponent-formatted `sticker_id` makes it SKIP the
- *   sticker outright - the sticker just does not appear in game, with no error anywhere.
- *
- *   `paintwear` is a protobuf `float`. Hand the encoder the double `0.154` and a decode returns
- *   `0.15399999916553497`, so encode → decode is NOT identity for any float a human typed. Quantising
- *   on the way in makes "the item I built" and "the item I decoded" compare equal, which is what a
- *   dirty-check, a cache key or a test needs.
- *
- * `buildInspectUrl` runs this internally too, so it cannot be bypassed - it is called here as well
- * because the placement is also what you would write to your own database.
+ * It is reachable in a real app: the catalogue comes off the CDN and can name a weapon shipped after
+ * the installed package was built. The renderer tolerates that (it resolves models from the asset
+ * export, not from the table) - only the link cannot be built. Hence `string | Error` rather than a
+ * throw into a React render.
  */
-export const toPlacement = (item: EditorItem): SkinPlacement =>
-	makeSkinPlacement({
-		defindex: item.skin.defindex,
-		paintindex: item.skin.paintIndex,
-		paintseed: item.seed,
-		paintwear: item.float,
-		nametag: item.nameTag,
-		// `statTrak: 0` is a real, freshly-minted counter and is NOT "no counter". `false` is.
-		stattrak: item.statTrak !== false,
-		stattrak_count: item.statTrak === false ? 0 : item.statTrak,
-		stickers: item.stickers.map(toStickerPlacement),
-		keychain: item.charm
-			? makeKeychainPlacement({
-					slot: 0,
-					sticker_id: item.charm.id,
-					offset_x: item.charm.offset[0],
-					offset_y: item.charm.offset[1],
-					offset_z: item.charm.offset[2],
-					// `pattern` IS the charm's seed: the keychain message is the sticker message reused.
-					pattern: item.charm.seed,
-				})
-			: emptyKeychain(),
-	})
+export const inspectLinkFor = (item: EditorItem): string | Error => {
+	try {
+		return toInspectLink(toViewerItem(item))
+	} catch (cause) {
+		return cause instanceof Error ? cause : new Error(String(cause))
+	}
+}
 
-/** `steam://rungame/730/…+csgo_econ_action_preview <hex>` for the item as configured. */
-export const inspectLinkFor = (item: EditorItem): string => buildInspectUrl(toPlacement(item))
-
-/** The same thing as a console command, so it can be pasted straight into CS2. */
-export const gameCommandFor = (item: EditorItem): string => toGameCommand(inspectLinkFor(item))
+/** The same thing as a console command, so it can be pasted straight into CS2's developer console. */
+export const gameCommandFor = (item: EditorItem): string | Error => {
+	const link = inspectLinkFor(item)
+	return link instanceof Error ? link : toGameCommand(link)
+}
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════
  * THE VIEWER TALKING BACK
@@ -161,9 +117,8 @@ export const gameCommandFor = (item: EditorItem): string => toGameCommand(inspec
  * *** `onChange` HANDS BACK A COMPLETE ITEM, NOT A DIFF - BUT IT KNOWS NO NAMES. ***
  *
  * The frame has never seen `stickers.json`; it knows slot 2 holds sticker 4622 and where the user
- * dragged it to, and nothing else. So a naive `setItem(changed)` would blank every sticker's name
- * and image in your own UI. Merge the placement fields over the state you already have, which is
- * what this does.
+ * dragged it to, and nothing else. So a naive `setItem(changed)` would blank every sticker's name and
+ * image in your own UI. Merge the placement fields over the state you already have.
  *
  * It only ever fires for a USER drag (`interactions.dragStickers` / `.dragCharm`), never for your own
  * prop changes - so there is no feedback loop to guard against.

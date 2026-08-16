@@ -1,16 +1,15 @@
 import type { NextConfig } from 'next'
 
 /**
- * WHERE THE VIEWER'S `/frame` PAGE IS SERVED FROM.
+ * *** NOTHING HERE CONFIGURES THE VIEWER, AND THAT IS CORRECT. ***
  *
- * `@skinhub/viewer` defaults to `https://skinhub.gg`. That host does not serve `/frame` yet - it
- * answers 404 today - so this example defaults to a SkinHub dev server on port 3000 and passes the
- * value down as `origin` on the component. Point it wherever your viewer lives:
+ * `@skinhub/viewer` points at `https://skinhub.gg` on its own, so a production integration sets no
+ * origin at all - see `components/Studio.tsx`.
  *
- *     NEXT_PUBLIC_SKINHUB_ORIGIN=https://skinhub.gg bun dev
- *
- * It is `NEXT_PUBLIC_` because the value is read in the browser (the component builds an
- * `<iframe src>` from it) and Next only inlines that prefix into a client bundle.
+ * `NEXT_PUBLIC_SKINHUB_ORIGIN` is read straight from the environment by that component and is
+ * OPTIONAL: set it only to develop against a viewer running somewhere else. It carries the
+ * `NEXT_PUBLIC_` prefix because it is read in the browser, and Next inlines no other prefix into a
+ * client bundle.
  */
 const nextConfig: NextConfig = {
 	// Next writes an AGENTS.md + CLAUDE.md into the app on every dev run. Off here to keep the

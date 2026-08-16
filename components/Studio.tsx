@@ -1,6 +1,7 @@
 'use client'
 
 import {
+	DEFAULT_ORIGIN,
 	SkinViewer,
 	type SkinViewerError,
 	type ViewerInteractions,
@@ -31,11 +32,12 @@ import { cn } from '@/lib/utils'
  * whose props are derived from it, and an inspect link derived from the same thing.
  *
  * ═════════════════════════════════════════════════════════════════════════════════════════════
- * *** THE ORIGIN IS A PROP, AND IT IS READ ONCE AT MOUNT. ***
+ * *** A PRODUCTION INTEGRATION PASSES NO `origin`. *** `@skinhub/viewer` already points at
+ * `https://skinhub.gg`. The `origin={…}` below exists only so this repository can be pointed at a
+ * local viewer during development: `NEXT_PUBLIC_SKINHUB_ORIGIN` is unset by default and `undefined`
+ * falls through to the package's own default. Delete the prop and nothing changes.
  *
- * `@skinhub/viewer` defaults to `https://skinhub.gg`, which does not serve `/frame` yet. So this
- * example passes `origin` explicitly from `NEXT_PUBLIC_SKINHUB_ORIGIN`, defaulting to a local dev
- * server on port 3000. Changing it after mount does nothing, deliberately: it is the one prop that
+ * It is read ONCE, at mount. Changing it later does nothing, deliberately: it is the one prop that
  * could only be applied by reloading the frame, and a prop that quietly throws away the GL context is
  * the thing this component is built not to have. `viewer.reload()` is the escape hatch.
  *
@@ -59,7 +61,11 @@ import { cn } from '@/lib/utils'
  *      `applyViewerChange` merges the placement fields over the state we already hold.
  */
 
-const ORIGIN = process.env.NEXT_PUBLIC_SKINHUB_ORIGIN ?? 'http://localhost:3000'
+/**
+ * Unset in production - the package's own default (`https://skinhub.gg`) is what you want. Set it in
+ * `.env.local` only to develop against a viewer running somewhere else.
+ */
+const ORIGIN = process.env.NEXT_PUBLIC_SKINHUB_ORIGIN
 
 /** AK-47 | AUTOEXEC, so the page has something on it before anyone clicks. */
 const INITIAL_SKIN: SkinOption = {
@@ -147,6 +153,7 @@ export const Studio = () => {
 					 */}
 					<SkinViewer
 						item={toViewerItem(item)}
+						/* Development only - `undefined` uses the package's own `https://skinhub.gg`. */
 						origin={ORIGIN}
 						view={view}
 						settings={settings}
@@ -156,6 +163,14 @@ export const Studio = () => {
 						onEditingSlotChange={setEditingSlot}
 						onChange={changed => setItem(current => applyViewerChange(current, changed))}
 						onError={setError}
+						/*
+						 * *** DRAWN OVER THE FRAME WHEN IT CANNOT RENDER. *** Worth wiring for `unreachable`
+						 * alone: a cross-origin iframe fires `load` for a 404, a 500 and a corporate block page
+						 * exactly as it does for the real thing and fires no `error` for any of them, so without
+						 * this the failure is an empty rectangle with nothing to search for. The iframe stays
+						 * mounted underneath, so a slow connection arriving late clears it by itself.
+						 */
+						fallback={failure => <ViewerFallback error={failure} />}
 						handle={viewer}
 						title={item.skin.name}
 						style={{ width: '100%', height: '100%' }}
@@ -166,9 +181,9 @@ export const Studio = () => {
 					<Badge variant={viewer.status === 'ready' ? 'secondary' : 'outline'} data-testid="viewer-status">
 						{viewer.status}
 					</Badge>
-					<span className="text-muted-foreground font-mono">{ORIGIN}/frame</span>
+					<span className="text-muted-foreground font-mono">{ORIGIN ?? DEFAULT_ORIGIN}/frame</span>
 					<Button size="xs" variant="outline" onClick={viewer.reload}>
-						Reload frame
+						{error?.code === 'unreachable' ? 'Retry' : 'Reload frame'}
 					</Button>
 					{/*
 					 * A `problems` entry is the PACKAGE's bug, not yours: you passed props, it built a query
@@ -226,3 +241,39 @@ export const Studio = () => {
 		</div>
 	)
 }
+
+/**
+ * *** WHAT SOMEBODY WHOSE NETWORK BLOCKS US ACTUALLY SEES. ***
+ *
+ * `unreachable` is the one worth designing for, because it is the only failure the browser gives the
+ * package no signal for: a cross-origin `<iframe>` fires `load` for a 404, a 500 and a corporate
+ * proxy's block page exactly as it does for the real embed, fires no `error` for any of them, and its
+ * document cannot be read. The package runs a 15-second deadline and reports this instead of sitting
+ * at `connecting` for ever.
+ *
+ * The three causes, in the order they actually happen, are worth printing rather than paraphrasing -
+ * a developer seeing this is usually one of them and does not yet know which.
+ */
+const ViewerFallback = ({ error }: { error: SkinViewerError }) => (
+	<div className="bg-background/85 absolute inset-0 grid place-items-center p-6 backdrop-blur-sm">
+		<div className="max-w-md space-y-2 text-center" data-testid="viewer-fallback">
+			<p className="text-sm font-semibold">
+				{error.code === 'unreachable' ? 'The viewer did not answer' : 'The viewer could not render'}
+			</p>
+			<p className="text-muted-foreground text-xs leading-relaxed">{error.message}</p>
+			{error.code === 'unreachable' ? (
+				<ul className="text-muted-foreground mx-auto w-fit list-disc space-y-0.5 text-left text-xs">
+					<li>a network or corporate proxy blocking the origin</li>
+					<li>
+						an <code className="font-mono">origin</code> that does not serve{' '}
+						<code className="font-mono">/frame</code>
+					</li>
+					<li>
+						a <code className="font-mono">Content-Security-Policy</code> on this page whose{' '}
+						<code className="font-mono">frame-src</code> does not allow it
+					</li>
+				</ul>
+			) : null}
+		</div>
+	</div>
+)

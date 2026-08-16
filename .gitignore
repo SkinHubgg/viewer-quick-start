@@ -17,6 +17,3 @@ next-env.d.ts
 .idea/
 .vscode/
 *.log
-
-# NOTE: vendor/ is deliberately COMMITTED. It holds a build of the unpublished
-# @skinhub/viewer so this repo installs from a clean clone. See the README.
