@@ -1,0 +1,55 @@
+{
+	"name": "@skinhub/viewer",
+	"version": "0.1.0",
+	"description": "React wrapper for the SkinHub CS2 skin viewer embed — props in, postMessage out. No three.js, no renderer, no asset bundle; React is the only peer.",
+	"type": "module",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./protocol": {
+			"types": "./dist/protocol.d.ts",
+			"import": "./dist/protocol.js"
+		},
+		"./weapons": {
+			"types": "./dist/weapons.d.ts",
+			"import": "./dist/weapons.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SkinHubgg/skinhub-viewer.git"
+	},
+	"homepage": "https://github.com/SkinHubgg/skinhub-viewer#readme",
+	"bugs": {
+		"url": "https://github.com/SkinHubgg/skinhub-viewer/issues"
+	},
+	"keywords": [
+		"cs2",
+		"csgo",
+		"counter-strike",
+		"skin",
+		"viewer",
+		"inspect-link",
+		"react",
+		"iframe",
+		"embed"
+	],
+	"engines": {
+		"node": ">=18"
+	},
+	"peerDependencies": {
+		"react": ">=18"
+	},
+	"dependencies": {
+		"@skinhub/cdn": ">=0.1.3"
+	}
+}
