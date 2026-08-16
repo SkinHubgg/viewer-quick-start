@@ -91,7 +91,7 @@ export const SkinPickerDialog = ({ trigger, onPick }: { trigger: ReactNode; onPi
 							autoFocus
 							value={search}
 							onChange={event => setSearch(event.target.value)}
-							placeholder="Search every finish by name — asiimov, fade, doppler…"
+							placeholder="Search every finish by name - asiimov, fade, doppler…"
 							className="pl-9"
 						/>
 					</div>
@@ -189,7 +189,7 @@ export const SkinPickerDialog = ({ trigger, onPick }: { trigger: ReactNode; onPi
 												ST
 											</Badge>
 										) : null}
-										{/* `canBeSouvenir`, not `skin.souvenir` — see lib/skin-option.ts. */}
+										{/* `canBeSouvenir`, not `skin.souvenir` - see lib/skin-option.ts. */}
 										{skin.souvenir ? (
 											<Badge variant="outline" className="text-[10px]">
 												Souvenir

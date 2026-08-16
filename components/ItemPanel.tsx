@@ -95,7 +95,7 @@ export const ItemPanel = ({ item, onChange }: { item: EditorItem; onChange: (nex
 						})
 					) : (
 						<p className="text-muted-foreground text-xs">
-							This is one of the 55 finish-less rows — no paint kit, so no wear and no float range.
+							This is one of the 55 finish-less rows - no paint kit, so no wear and no float range.
 						</p>
 					)}
 				</div>

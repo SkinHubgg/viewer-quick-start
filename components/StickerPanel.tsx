@@ -95,7 +95,7 @@ export const StickerPanel = ({
 								sticker && 'border-solid',
 								editingSlot === slot && 'ring-ring ring-2',
 							)}
-							title={sticker ? sticker.name : `Slot ${slot} — empty`}
+							title={sticker ? sticker.name : `Slot ${slot} - empty`}
 						>
 							{sticker?.image ? (
 								<img src={sticker.image} alt={sticker.name} className="size-full object-contain" />
@@ -220,7 +220,7 @@ const StickerSearchDialog = ({
 				<DialogHeader className="border-b px-6 pt-6 pb-4">
 					<DialogTitle>Pick a sticker</DialogTitle>
 					<DialogDescription>
-						{data ? `${data.total.toLocaleString()} match — showing ${data.stickers.length}.` : '11,788 stickers.'}
+						{data ? `${data.total.toLocaleString()} match - showing ${data.stickers.length}.` : '11,788 stickers.'}
 					</DialogDescription>
 					<div className="relative mt-3">
 						<SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
@@ -228,7 +228,7 @@ const StickerSearchDialog = ({
 							autoFocus
 							value={search}
 							onChange={event => setSearch(event.target.value)}
-							placeholder="Search stickers — crown, katowice, ibuypower…"
+							placeholder="Search stickers - crown, katowice, ibuypower…"
 							className="pl-9"
 						/>
 					</div>

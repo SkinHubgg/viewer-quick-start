@@ -219,7 +219,7 @@ export const Studio = () => {
 					onChange={setItem}
 					disabled={isGlove || isKnife}
 					disabledReason={
-						isGlove ? 'Gloves carry no charm.' : 'Knives have no charm anchor — the renderer ignores one silently.'
+						isGlove ? 'Gloves carry no charm.' : 'Knives have no charm anchor - the renderer ignores one silently.'
 					}
 				/>
 

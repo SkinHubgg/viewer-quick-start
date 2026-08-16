@@ -157,7 +157,7 @@ export const ViewerSettingsPanel = ({
 				/>
 				<Toggle
 					label="Drag stickers"
-					hint="fires onChange — handle it or you lose the edit"
+					hint="fires onChange - handle it or you lose the edit"
 					checked={interactions.dragStickers ?? false}
 					onChange={dragStickers => onInteractions({ ...interactions, dragStickers })}
 				/>

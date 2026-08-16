@@ -155,7 +155,7 @@ export const InspectLinkPanel = ({
 					</p>
 				) : (
 					<p className="text-muted-foreground text-xs">
-						An unmasked <span className="font-mono">S…A…D…</span> link carries three ids and no item data — resolving
+						An unmasked <span className="font-mono">S…A…D…</span> link carries three ids and no item data - resolving
 						one needed a Game Coordinator round trip Valve has shut down, so nobody can read it.
 					</p>
 				)}

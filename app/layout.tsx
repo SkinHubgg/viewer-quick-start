@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 
 export const metadata: Metadata = {
-	title: 'SkinHub picker — reference integration',
+	title: 'SkinHub picker - reference integration',
 	description: 'A CS2 skin picker built on @skinhub/cdn and @skinhub/viewer, ending in an inspect link.',
 }
 

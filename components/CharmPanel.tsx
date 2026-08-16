@@ -52,7 +52,7 @@ export const CharmPanel = ({
 		)
 
 	const charm = item.charm
-	/* A new tuple per change — `offset` is readonly, matching `SkinViewerCharm['offset']`. */
+	/* A new tuple per change - `offset` is readonly, matching `SkinViewerCharm['offset']`. */
 	const setOffset = (axis: 0 | 1 | 2, value: number) => {
 		if (!charm) return
 		const offset = [0, 1, 2].map(index => (index === axis ? value : charm.offset[index])) as [number, number, number]
@@ -82,7 +82,7 @@ export const CharmPanel = ({
 
 					<NumberSlider
 						label="Seed"
-						hint="the charm's colourway — `pattern` on the wire"
+						hint="the charm's colourway - `pattern` on the wire"
 						value={charm.seed}
 						min={0}
 						max={100}
