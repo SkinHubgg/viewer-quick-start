@@ -94,7 +94,7 @@ export const Studio = () => {
 	const [editingSlot, setEditingSlot] = useState(-1)
 	const [settings, setSettings] = useState<ViewerSettings>({
 		quality: { bloom: 1, bloomSpill: 0 },
-		environment: { map: 'Ancient', background: 'transparent' },
+		environment: { map: 'Ancient (Day)', background: 'transparent' },
 		overlays: { stickerGizmo: true, charmGizmo: true },
 	})
 	const [interactions, setInteractions] = useState<ViewerInteractions>({

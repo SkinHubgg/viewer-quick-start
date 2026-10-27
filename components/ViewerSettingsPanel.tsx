@@ -96,7 +96,7 @@ export const ViewerSettingsPanel = ({
 					Lighting<span className="text-muted-foreground font-normal">· which map's probe and sun</span>
 				</Label>
 				<Select
-					value={environment.map === null ? 'none' : (environment.map ?? 'Ancient')}
+					value={environment.map === null ? 'none' : (environment.map ?? 'Ancient (Day)')}
 					onValueChange={value =>
 						onSettings({
 							...settings,

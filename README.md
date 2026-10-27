@@ -33,7 +33,7 @@ already, so a production integration passes no `origin` at all.
 `.env.example` holds two optional overrides - point the viewer at another origin while developing,
 point the catalogue at another CDN. Both have working defaults and the app runs with no `.env.local`.
 
-Both packages come straight from npm - `@skinhub/cdn@^0.1.3` and `@skinhub/viewer@^0.2.0`, which is
+Both packages come straight from npm - `@skinhub/cdn@^0.4.0` and `@skinhub/viewer@^0.4.3`, which is
 what `package.json` pins. Nothing is vendored, linked or pinned to a path, so what you install is
 exactly what any other customer installs.
 
